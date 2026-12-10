@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>전통 온라인 윷놀이</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--wood:#744321;--wood2:#a96f3d;--paper:#fff8e9;--ink:#432817;--gold:#e4b35b}
+*{box-sizing:border-box}
+body{margin:0;background:#efe0bd;color:var(--ink);font-family:Arial,"Malgun Gothic",sans-serif;text-align:center}
+header{background:#67391f;color:#fff;padding:16px 10px;font-size:clamp(21px,4vw,28px);font-weight:800;box-shadow:0 3px 0 #4c2917}
+main{max-width:900px;margin:auto;padding:12px}
+.panel{background:var(--paper);border:3px solid #9b6635;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 3px 0 #d1b184}
+input,button{padding:11px 13px;border-radius:10px;border:2px solid #9b6635;font-size:16px;margin:4px;max-width:100%}
+input{background:white;color:var(--ink);width:min(260px,90%)}
+button{background:#814b27;color:white;cursor:pointer;font-weight:700;touch-action:manipulation}
+button:hover:not(:disabled){background:#a36b3e}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.secondary{background:#d4ad75;color:#432817}
+button.route{background:#276b4a}
+button.route.secondary{background:#d4ad75;color:#432817}
+.small{font-size:13px;color:#76583c;line-height:1.5}
+.hidden{display:none!important}
+#connectionStatus,#lobbyStatus{font-weight:700;min-height:23px}
+#codeText{letter-spacing:4px;color:#a34b20}
+#lobbyPlayers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:520px;margin:12px auto}
+.lobby-seat,.player{padding:10px;border:2px solid #b58b5a;border-radius:12px;background:white;min-width:0}
+.seat-wait{opacity:.55;border-style:dashed}
+#players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+.player{font-size:14px;padding:9px 4px}
+.player.active{border:3px solid #d58b19;background:#fff0c8}
+.player b{font-size:15px}
+.red{color:#c33}.blue{color:#2676c8}.green{color:#26834c}.yellow{color:#a27a00}
+.done-count{font-size:12px;margin-top:5px}
+#board{width:min(94vw,570px);height:auto;background:#d8ad75;border:9px solid #663a20;border-radius:14px;margin:12px auto;display:block;box-shadow:inset 0 0 0 4px #f1d5a6,0 4px 7px #8c6038}
+.board-line{fill:none;stroke:#75451f;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.78}
+.diag-line{fill:none;stroke:#99602e;stroke-width:8;stroke-dasharray:7 5;stroke-linecap:round;stroke-linejoin:round}
+.cell{fill:#fff0ce;stroke:#77451f;stroke-width:3}
+.cell.center{fill:#e9c47f;stroke:#653a1d;stroke-width:4}
+.cell.branch{fill:#f8d88f;stroke:#9a5b21;stroke-width:3}
+.celltext{font-size:10px;fill:#633a20;font-weight:bold;pointer-events:none}
+.board-label{font-size:13px;fill:#60371c;font-weight:bold}
+.token{stroke:#fff8e9;stroke-width:2.5}
+.token-number{fill:white;font-size:10px;font-weight:bold;pointer-events:none}
+#status{font-weight:800;font-size:19px;min-height:28px}
+#result{font-size:25px;font-weight:900;min-height:34px;color:#8e411a}
+#stickArea{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,18px);min-height:105px;perspective:700px;overflow:hidden;padding:8px}
+.stick{position:relative;width:24px;height:76px;border-radius:13px;border:2px solid #57351f;background:linear-gradient(90deg,#9b6332,#e6c18a 42%,#85502a);box-shadow:2px 5px 7px #76502d;transform-style:preserve-3d}
+.stick::after{content:"";position:absolute;left:4px;right:4px;top:9px;height:10px;border-radius:6px;background:#f9e5bd;box-shadow:0 24px 0 #f9e5bd,0 48px 0 #f9e5bd}
+.stick.special{border-color:#a12e23}
+.stick.special::before{content:"★";position:absolute;z-index:2;left:4px;top:28px;color:#b42c20;font-size:13px;text-shadow:0 1px #fff}
+.stick.face-down{background:linear-gradient(90deg,#75431f,#bc8750 45%,#61391f)}
+.stick.face-down::after{background:#6b3c20;box-shadow:0 24px 0 #6b3c20,0 48px 0 #6b3c20}
+.stick.toss{animation:stickToss .95s cubic-bezier(.16,.75,.28,1) both}
+.stick:nth-child(2).toss{animation-delay:.08s}.stick:nth-child(3).toss{animation-delay:.16s}.stick:nth-child(4).toss{animation-delay:.24s}
+@keyframes stickToss{0%{transform:translateY(-115px) rotateZ(-95deg) rotateX(0deg) scale(.8)}35%{transform:translateY(15px) rotateZ(130deg) rotateX(280deg) scale(1.1)}58%{transform:translateY(-16px) rotateZ(245deg) rotateX(520deg)}78%{transform:translateY(5px) rotateZ(330deg) rotateX(700deg)}100%{transform:translateY(0) rotateZ(360deg) rotateX(900deg)}}
+#pieceButtons{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#pieceButtons button{font-size:14px}
+#moveOptions{margin-top:10px;padding:10px;background:#f7ebd2;border-radius:12px}
+#log{max-height:150px;overflow:auto;text-align:left;font-size:14px;line-height:1.55;padding:4px 8px}
+.log-line{border-bottom:1px dashed #ddc39a;padding:3px 0}
+.legend{font-size:12px;color:#6b4a2c;line-height:1.6}
+@media(max-width:560px){main{padding:7px}.panel{padding:10px;margin:9px 0}#players{grid-template-columns:repeat(2,minmax(0,1fr))}#board{border-width:6px}.player{font-size:13px}button{font-size:15px;padding:10px}#stickArea{min-height:90px}.stick{height:65px;width:21px}}
+
+.augment-mode-setting{margin:14px auto 4px;padding:12px;background:#f5e6c9;border-radius:12px;max-width:560px}
+.augment-mode-setting select{padding:9px 12px;border:2px solid #9b6635;border-radius:9px;background:white;color:#432817;font-size:15px}
+.augment-panel{border-color:#bd8a43}
+.augment-panel h3{margin:5px 0 10px}
+.augment-banner{margin:8px auto;padding:10px 6px;color:#d71920;font-size:clamp(28px,7vw,48px);font-weight:1000;text-shadow:1px 2px #fff;animation:augmentFlash .65s infinite alternate}
+@keyframes augmentFlash{from{transform:scale(1);opacity:.8}to{transform:scale(1.04);opacity:1}}
+.augment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.augment-choice{background:#fff4dc;color:#432817;border:2px solid #b17a3c;border-radius:12px;padding:10px 7px;min-height:110px;margin:0;white-space:normal;line-height:1.35}
+.augment-choice b{display:block;font-size:14px;margin-bottom:6px}
+.augment-choice small{display:block;font-size:12px;font-weight:500}
+.augment-choice.selected{background:#f4d18b;border:3px solid #c44a25;box-shadow:0 0 0 2px #fff inset}
+.augment-choice:disabled{opacity:.5}
+.augment-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.augment-player{background:#fff;border:1px solid #d7b98e;border-radius:10px;padding:8px;text-align:left;min-width:0}
+.augment-player strong{display:block;margin-bottom:4px}
+.augment-tag{display:inline-block;background:#f4e4c6;color:#68421f;border-radius:7px;padding:3px 6px;margin:2px;font-size:12px;cursor:help}
+.augment-tag.disabled-augment{text-decoration:line-through;opacity:.45;background:#ddd}
+.augment-status{font-size:13px;color:#735434;margin:8px}
+.augment-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:8px 0}
+.augment-actions button{font-size:13px;padding:8px 10px}
+.augment-footnote{font-size:12px;line-height:1.5;color:#72583e}
+.trap-marker{font-size:18px;font-weight:900;pointer-events:none}
+@media(max-width:560px){.augment-grid{grid-template-columns:1fr}.augment-choice{min-height:0;text-align:left}.augment-players{grid-template-columns:1fr 1fr}}
+
+</style>
+</head>
+<body>
+<header>🎎 전통 온라인 윷놀이</header>
+<main>
+  <section class="panel" id="connection">
+    <h2>🌐 온라인 게임 입장</h2>
+    <p>이름을 정하고 방을 만들거나 친구가 만든 방에 참가하세요.</p>
+    <input id="playerName" maxlength="12" placeholder="닉네임 (최대 12자)" aria-label="닉네임">
+    <div>
+      <button onclick="createRoom()">방 만들기</button>
+      <hr>
+      <input id="roomCode" placeholder="6자리 방 코드" maxlength="6" inputmode="numeric" aria-label="방 코드">
+      <button onclick="joinRoom()">방 참가</button>
+    </div>
+    <p id="connectionStatus">온라인 방을 만들거나 참가하세요.</p>
+    <p class="small">4명이 모두 입장하면 방장이 게임을 시작할 수 있습니다. 온라인 연결에는 인터넷이 필요합니다.</p>
+  </section>
+
+  <section class="panel hidden" id="lobby">
+    <h2>🏠 대기실</h2>
+    <h2>방 코드: <span id="codeText"></span></h2>
+    <p>친구에게 6자리 방 코드를 알려 주세요.</p>
+    <div id="lobbyPlayers"></div>
+    <button id="startBtn" onclick="startGame()">게임 시작</button>
+    <p id="lobbyStatus"></p>
+    <div class="augment-mode-setting">
+      <label for="augmentMode"><b>증강 모드</b></label>
+      <select id="augmentMode">
+        <option value="normal">일반 모드 · 증강 1개 선택</option>
+        <option value="chaos">혼돈 모드 · 증강 2개 선택</option>
+      </select>
+      <p class="small">방장이 모드를 정합니다. 시작·중간·완주 단계마다 증강을 선택합니다.</p>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="game">
+    <div id="status">게임 준비 중</div>
+    <div id="players"></div>
+    <section class="panel augment-panel" id="augmentUI" aria-live="polite"></section>
+    <h3>🪵 전통 윷놀이판</h3>
+    <svg id="board" viewBox="0 0 500 500" role="img" aria-label="대각선 지름길이 있는 윷놀이판"></svg>
+    <p class="legend">실선은 바깥길, 점선은 대각선 지름길입니다. 같은 편 말이 만나면 업혀서 함께 이동합니다.</p>
+    <section class="panel">
+      <h2>🪵 윷 던지기</h2>
+      <div id="stickArea" aria-label="윷가락 네 개"></div>
+      <button id="throwBtn" onclick="throwYut()">🪵 윷 던지기!</button>
+      <div id="result">아직 윷을 던지지 않았습니다.</div>
+      <p id="selectInfo">자신의 차례를 기다리세요.</p>
+      <div id="pieceButtons"></div>
+      <div id="moveOptions" class="hidden"></div>
+    </section>
+    <section class="panel">
+      <h3>📜 게임 기록</h3>
+      <div id="log"></div>
+    </section>
+  </section>
+</main>
+<script>
+'use strict';
+
+const PLAYER_NAMES = ['빨강','파랑','초록','노랑'];
+const PLAYER_COLORS = ['#d84438','#347dc7','#32935b','#d4a21e'];
+const PLAYER_CLASS = ['red','blue','green','yellow'];
+const FINISH = 29;
+const CORNER_SHORTCUT = {5:'D5',10:'D10'};
+const DIAGONAL_NEXT = {
+  D5: {5:20,20:21,21:24,24:22,22:23,23:15},
+  D10:{10:25,25:26,26:24,24:27,27:28,28:FINISH}
+};
+const COORDS = [
+  [55,445],[133,445],[211,445],[289,445],[367,445],[445,445],
+  [445,367],[445,289],[445,211],[445,133],[445,55],
+  [367,55],[289,55],[211,55],[133,55],[55,55],
+  [55,133],[55,211],[55,289],[55,367],
+  [367,367],[289,289],[211,211],[133,133],[250,250],
+  [367,133],[289,211],[211,289],[133,367],[55,445]
+];
+const $ = id => document.getElementById(id);
+let peer = null;
+let host = false;
+let room = '';
+let mySeat = -1;
+let connections = Object.create(null);
+let players = [null,null,null,null];
+let game = null;
+let selectedPiece = null;
+let lastRenderedRoll = 0;
+
+function playerName(){
+  return ($('playerName').value.trim() || '플레이어').slice(0,12);
+}
+function setConnectionStatus(text){ $('connectionStatus').textContent = text; }
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function createPeer(id){
+  return new Promise((resolve,reject)=>{
+    const instance = new Peer(id || undefined, {debug:0});
+    peer = instance;
+    let settled = false;
+    const timeout = setTimeout(()=>{
+      if(!settled){settled=true;reject(new Error('서버 응답 시간이 초과되었습니다.'));}
+    },12000);
+    instance.on('open',()=>{
+      if(!settled){settled=true;clearTimeout(timeout);resolve(instance);}
+    });
+    instance.on('error',err=>{
+      if(!settled){settled=true;clearTimeout(timeout);reject(err);}
+      else setConnectionStatus('연결 오류: '+(err.message || err.type || '알 수 없는 오류'));
+    });
+  });
+}
+
+async function createRoom(){
+  if(peer){try{peer.destroy();}catch(e){}}
+  host=true; mySeat=0; room=String(Math.floor(100000+Math.random()*900000));
+  setConnectionStatus('온라인 방을 만드는 중...');
+  try{
+    await createPeer('yutnori-'+room);
+    players=[{name:playerName()==='플레이어'?'방장':playerName(),id:peer.id},null,null,null];
+    peer.on('connection',conn=>{
+      let assignedSeat=-1;
+      connections[conn.peer]=conn;
+      conn.on('data',data=>{
+        if(!data || typeof data!=='object') return;
+        if(data.type==='JOIN'){
+          if(assignedSeat!==-1){sendTo(conn,{type:'WELCOME',seat:assignedSeat,players,room});return;}
+          if(game || players.every(Boolean)){
+            sendTo(conn,{type:'FULL'});return;
+          }
+          assignedSeat=players.findIndex(p=>p===null);
+          if(assignedSeat<0){sendTo(conn,{type:'FULL'});return;}
+          players[assignedSeat]={name:String(data.name||('플레이어 '+(assignedSeat+1))).slice(0,12),id:conn.peer};
+          conn.on('close',()=>removePlayer(conn.peer,assignedSeat));
+          sendTo(conn,{type:'WELCOME',seat:assignedSeat,players,room});
+          sendLobby();
+        }else if(assignedSeat!==-1){
+          handleGuest(data,assignedSeat);
+        }
+      });
+      conn.on('close',()=>{
+        if(assignedSeat!==-1) removePlayer(conn.peer,assignedSeat);
+        else delete connections[conn.peer];
+      });
+    });
+    showLobby();
+    setConnectionStatus('방이 만들어졌습니다. 친구에게 방 코드를 알려 주세요.');
+  }catch(err){
+    host=false;mySeat=-1;
+    setConnectionStatus('방 생성 실패: '+(err.message||'연결을 확인해 주세요.'));
+    if(peer){try{peer.destroy();}catch(e){}}
+    peer=null;
+  }
+}
+
+async function joinRoom(){
+  const code=$('roomCode').value.trim();
+  if(!/^\d{6}$/.test(code)){setConnectionStatus('6자리 숫자 방 코드를 입력하세요.');return;}
+  if(peer){try{peer.destroy();}catch(e){}}
+  host=false;room=code;mySeat=-1;
+  setConnectionStatus('방에 접속하는 중...');
+  try{
+    await createPeer();
+    const conn=peer.connect('yutnori-'+room,{reliable:true});
+    connections.host=conn;
+    conn.on('open',()=>conn.send({type:'JOIN',name:playerName()}));
+    conn.on('data',receiveHost);
+    conn.on('error',()=>setConnectionStatus('방 연결에 실패했습니다. 방 코드를 확인하세요.'));
+    conn.on('close',()=>setConnectionStatus('방장과의 연결이 끊어졌습니다.'));
+  }catch(err){setConnectionStatus('연결 실패: '+(err.message||'인터넷 연결을 확인하세요.'));}
+}
+
+function sendTo(conn,data){
+  try{if(conn && conn.open) conn.send(data);}catch(e){}
+}
+function sendLobby(){
+  if(!host)return;
+  const packet={type:'LOBBY',players};
+  Object.values(connections).forEach(conn=>sendTo(conn,packet));
+  renderLobby();
+}
+function removePlayer(peerId,seat){
+  if(!host)return;
+  delete connections[peerId];
+  if(seat>0 && players[seat] && players[seat].id===peerId){
+    players[seat]=null;
+    sendLobby();
+    if(game && game.winner===-1){addGameLog((PLAYER_NAMES[seat]||'플레이어')+' 연결이 끊어졌습니다.');broadcastState();}
+  }
+}
+function showLobby(){
+  $('connection').classList.add('hidden');
+  $('game').classList.add('hidden');
+  $('lobby').classList.remove('hidden');
+  $('codeText').textContent=room;
+  renderLobby();
+}
+function renderLobby(){
+  $('lobbyPlayers').innerHTML=players.map((p,i)=>{
+    const name=p?escapeHtml(p.name):'입장 대기 중';
+    return `<div class="lobby-seat ${p?'':'seat-wait'}"><b>${i+1}번 자리</b><br>${name}${i===0?' 👑':''}</div>`;
+  }).join('');
+  $('startBtn').disabled=!host || !players.every(Boolean);
+  $('startBtn').textContent=host?'게임 시작':'방장이 게임을 시작할 때까지 기다려 주세요';
+  $('lobbyStatus').textContent=players.filter(Boolean).length+'/4명 참가 중';
+}
+
+function newGame(){
+  return {
+    turn:0,
+    pieces:Array.from({length:4},()=>Array.from({length:4},()=>({pos:-1,history:[]}))),
+    steps:null,
+    last:'',
+    sticks:[0,0,0,0],
+    rollId:0,
+    extra:false,
+    winner:-1,
+    log:['게임이 시작되었습니다. 빨강 플레이어부터 시작합니다.']
+  };
+}
+function startGame(){
+  if(!host || !players.every(Boolean))return;
+  game=newGame();selectedPiece=null;lastRenderedRoll=0;
+  $('lobby').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  broadcastPacket('START');
+  render();
+}
+function broadcastPacket(type){
+  if(!host)return;
+  const packet={type,players,game};
+  Object.values(connections).forEach(conn=>sendTo(conn,packet));
+}
+function broadcastState(){broadcastPacket(game && game.winner>=0?'END':'STATE');}
+function receiveHost(data){
+  if(!data || typeof data!=='object')return;
+  if(data.type==='FULL'){setConnectionStatus('방이 가득 찼거나 이미 게임이 시작되었습니다.');return;}
+  if(data.type==='WELCOME'){
+    mySeat=data.seat;players=data.players;room=data.room||room;
+    setConnectionStatus('방에 참가했습니다.');showLobby();return;
+  }
+  if(data.type==='LOBBY'){
+    players=data.players;showLobby();return;
+  }
+  if(data.type==='START' || data.type==='STATE' || data.type==='END'){
+    players=data.players;game=data.game;
+    if(data.type==='START'){
+      $('lobby').classList.add('hidden');$('game').classList.remove('hidden');
+      selectedPiece=null;lastRenderedRoll=0;
+    }
+    render();
+  }
+}
+function handleGuest(data,seat){
+  if(!host || !game || game.winner!==-1)return;
+  if(data.type==='THROW' && game.turn===seat && game.steps===null)doThrow();
+  if(data.type==='MOVE' && game.turn===seat && game.steps!==null)doMove(data.index,data.route||'outer');
+}
+function sendAction(packet){
+  if(host){
+    if(packet.type==='THROW')doThrow();
+    if(packet.type==='MOVE')doMove(packet.index,packet.route||'outer');
+  }else{
+    sendTo(connections.host,packet);
+  }
+}
+function throwYut(){
+  if(!game || game.winner!==-1 || game.turn!==mySeat || game.steps!==null)return;
+  sendAction({type:'THROW'});
+}
+
+function doThrow(){
+  if(!host || !game || game.steps!==null || game.winner!==-1)return;
+  // 1번 특별 윷가락만 홀로 뒤집힌 도 모양이면 빽도 규칙으로 처리합니다.
+  const sticks=Array.from({length:4},()=>Math.random()<0.5?1:0);
+  const count=sticks.reduce((sum,v)=>sum+v,0);
+  let steps,label;
+  if(count===0){steps=5;label='모';}
+  else if(count===1 && sticks[0]===1){steps=-1;label='빽도';}
+  else if(count===1){steps=1;label='도';}
+  else if(count===2){steps=2;label='개';}
+  else if(count===3){steps=3;label='걸';}
+  else{steps=4;label='윷';}
+  game.steps=steps;
+  game.extra=(steps===4 || steps===5);
+  game.last=label;
+  game.sticks=sticks;
+  game.rollId=(game.rollId||0)+1;
+  addGameLog(players[game.turn].name+' : '+label+'!');
+  broadcastState();
+  render();
+}
+
+function choosePiece(index){
+  if(!game || game.turn!==mySeat || game.steps===null || game.winner!==-1)return;
+  const piece=game.pieces[mySeat][index];
+  if(!piece || piece.pos===FINISH)return;
+  selectedPiece=index;
+  renderMoveOptions();
+}
+function renderMoveOptions(){
+  const box=$('moveOptions');
+  if(selectedPiece===null || !game){box.classList.add('hidden');box.innerHTML='';return;}
+  const piece=game.pieces[mySeat][selectedPiece];
+  if(!piece || piece.pos===FINISH){box.classList.add('hidden');return;}
+  box.classList.remove('hidden');
+  let html=`<b>${selectedPiece+1}번 말을 선택했습니다.</b><br>`;
+  if(game.steps===-1){
+    html+='한 칸 뒤로 이동합니다. ';
+    html+=`<button onclick="moveSelected('outer')">빽도 이동</button>`;
+  }else if(CORNER_SHORTCUT[piece.pos]){
+    const route=CORNER_SHORTCUT[piece.pos];
+    html+='이 갈림길에서 이동 경로를 선택하세요.<br>';
+    html+=`<button class="secondary" onclick="moveSelected('outer')">바깥길</button>`;
+    html+=`<button class="route" onclick="moveSelected('${route}')">대각선 지름길</button>`;
+  }else{
+    html+=`<button onclick="moveSelected('outer')">선택한 말 이동하기</button>`;
+  }
+  html+=`<button class="secondary" onclick="cancelSelection()">취소</button>`;
+  box.innerHTML=html;
+}
+function cancelSelection(){selectedPiece=null;render();}
+function moveSelected(route){
+  if(selectedPiece===null)return;
+  sendAction({type:'MOVE',index:selectedPiece,route});
+  selectedPiece=null;
+}
+function doMove(index,routeChoice){
+  if(!host || !game || game.steps===null || game.turn<0 || index<0 || index>3)return;
+  const seat=game.turn;
+  const chosen=game.pieces[seat][index];
+  if(!chosen || chosen.pos===FINISH)return;
+  const oldPos=chosen.pos;
+  // 같은 칸의 같은 편 말은 한 묶음으로 취급해 함께 움직입니다.
+  let group=(oldPos>=0 && oldPos!==FINISH)
+    ? game.pieces[seat].map((p,i)=>p.pos===oldPos?i:-1).filter(i=>i>=0)
+    : [index];
+  let newPos=oldPos;
+  let newHistory=chosen.history.slice();
+  let captured=false;
+  if(game.steps===-1){
+    if(newHistory.length>0){
+      newHistory.pop();
+      newPos=newHistory.length?newHistory[newHistory.length-1]:-1;
+    }else{
+      newPos=-1;
+    }
+  }else{
+    let remaining=game.steps;
+    if(newPos===-1){
+      newPos=0;newHistory=[0];remaining--;
+    }else if(routeChoice==='D5' && newPos===5){
+      // 바깥길 대신 오른쪽 아래에서 왼쪽 위로 가는 대각선
+    }else if(routeChoice==='D10' && newPos===10){
+      // 오른쪽 위에서 출발/도착점으로 향하는 대각선
+    }
+    let activeRoute=(routeChoice==='D5' && oldPos===5)?'D5':((routeChoice==='D10' && oldPos===10)?'D10':null);
+    // 윷/모로 추가 던지기를 한 뒤 대각선 중간 지점에 서 있어도 지름길을 이어서 갑니다.
+    if(!activeRoute && [20,21,22,23].includes(newPos)) activeRoute='D5';
+    if(!activeRoute && [25,26,27,28].includes(newPos)) activeRoute='D10';
+    if(!activeRoute && newPos===24){
+      if(newHistory.includes(20) || newHistory.includes(21)) activeRoute='D5';
+      else if(newHistory.includes(25) || newHistory.includes(26)) activeRoute='D10';
+    }
+    while(remaining>0 && newPos!==FINISH){
+      let next;
+      if(activeRoute && DIAGONAL_NEXT[activeRoute][newPos]!==undefined){
+        next=DIAGONAL_NEXT[activeRoute][newPos];
+      }else{
+        next=(newPos===19)?FINISH:newPos+1;
+      }
+      newPos=next;
+      newHistory.push(newPos);
+      remaining--;
+      if(activeRoute==='D5' && newPos===15)activeRoute=null;
+      if(activeRoute==='D10' && newPos===FINISH)activeRoute=null;
+    }
+  }
+  // 이동한 말 무리의 위치와 이동 이력을 동일하게 맞춥니다.
+  group.forEach(i=>{game.pieces[seat][i]={pos:newPos,history:newHistory.slice()};});
+  // 도착 칸에 있던 다른 같은 편 말도 합쳐서 다음 이동부터 함께 움직입니다.
+  if(newPos>=0 && newPos<FINISH){
+    const merged=game.pieces[seat].filter(p=>p.pos===newPos);
+    merged.forEach(p=>p.history=newHistory.slice());
+    // 상대 팀 말이 있으면 그 칸의 말 무리 전체를 잡아 출발 전으로 보냅니다.
+    for(let other=0;other<4;other++){
+      if(other===seat)continue;
+      for(let j=0;j<4;j++){
+        if(game.pieces[other][j].pos===newPos){
+          game.pieces[other][j]={pos:-1,history:[]};
+          captured=true;
+        }
+      }
+    }
+  }
+  if(captured){
+    game.extra=true;
+    addGameLog(players[seat].name+'이 상대방 말을 잡았습니다! 한 번 더 던집니다.');
+  }
+  const movedCount=group.length;
+  if(game.steps===-1){
+    addGameLog(players[seat].name+'이 빽도로 '+(movedCount>1?'업은 말 '+movedCount+'개를 ':'말을 ')+(newPos===-1?'출발 전으로':'한 칸 뒤로')+' 이동했습니다.');
+  }else{
+    addGameLog(players[seat].name+'이 '+(movedCount>1?'업은 말 '+movedCount+'개를 ':'말을 ')+game.last+' 결과만큼 이동했습니다.');
+  }
+  const finished=game.pieces[seat].every(p=>p.pos===FINISH);
+  const keepTurn=game.extra;
+  game.steps=null;
+  game.extra=false;
+  if(finished){
+    game.winner=seat;
+    addGameLog(players[seat].name+' 승리! 🎉');
+    broadcastState();render();return;
+  }
+  if(!keepTurn)game.turn=(game.turn+1)%4;
+  else addGameLog(players[seat].name+'의 추가 차례입니다.');
+  selectedPiece=null;
+  broadcastState();
+  render();
+}
+
+function addGameLog(text){
+  if(!game)return;
+  game.log.unshift(text);
+  game.log=game.log.slice(0,30);
+}
+function render(){
+  if(!game)return;
+  const current=players[game.turn];
+  $('status').textContent=game.winner>=0
+    ? (players[game.winner]?.name||PLAYER_NAMES[game.winner])+' 승리! 🏆'
+    : (current?current.name:PLAYER_NAMES[game.turn])+' 차례'+(game.turn===mySeat?' (내 차례)':'');
+  $('result').textContent=game.last||'아직 윷을 던지지 않았습니다.';
+  $('throwBtn').disabled=game.turn!==mySeat || game.steps!==null || game.winner!==-1;
+  $('selectInfo').textContent=game.steps===null
+    ? (game.turn===mySeat?'윷을 던져 주세요.':'현재 차례의 플레이어가 윷을 던집니다.')
+    : (game.steps===-1?'빽도! 뒤로 이동할 말을 선택하세요.':'이동할 자신의 말을 선택하세요. ('+game.steps+'칸)');
+  $('players').innerHTML=players.map((p,i)=>{
+    const done=game.pieces[i].filter(piece=>piece.pos===FINISH).length;
+    const label=p?escapeHtml(p.name):'연결 끊김';
+    return `<div class="player ${i===game.turn?'active':''}"><b class="${PLAYER_CLASS[i]}">${label}</b><div class="done-count">완주 ${done}/4 ${i===mySeat?' · 나':''}</div></div>`;
+  }).join('');
+  $('pieceButtons').innerHTML=game.pieces[mySeat]?.map((piece,i)=>{
+    const pos=piece.pos;
+    const count=(pos>=0 && pos<FINISH)?game.pieces[mySeat].filter(p=>p.pos===pos).length:1;
+    const label=pos===-1?'출발 전':pos===FINISH?'완주':(pos+1)+'번 칸';
+    const disabled=game.turn!==mySeat || game.steps===null || game.winner!==-1 || pos===FINISH;
+    return `<button onclick="choosePiece(${i})" ${disabled?'disabled':''}>${i+1}번 말 · ${label}${count>1?' · '+count+'개 업힘':''}</button>`;
+  }).join('')||'';
+  if(selectedPiece!==null && game.turn===mySeat && game.steps!==null)renderMoveOptions();
+  else{$('moveOptions').classList.add('hidden');$('moveOptions').innerHTML='';}
+  $('log').innerHTML=(game.log||[]).map(line=>`<div class="log-line">${escapeHtml(line)}</div>`).join('');
+  drawBoard();
+  if(game.rollId && game.rollId!==lastRenderedRoll){
+    lastRenderedRoll=game.rollId;
+    renderSticks(true);
+  }else if(!game.rollId){renderSticks(false);}
+}
+
+function renderSticks(animate){
+  const sticks=game?.sticks||[0,0,0,0];
+  $('stickArea').innerHTML=sticks.map((face,i)=>`<div class="stick ${face?'face-up':'face-down'} ${i===0?'special':''} ${animate?'toss':''}" title="${face?'앞면':'뒷면'}"></div>`).join('');
+}
+
+function drawBoard(){
+  if(!game)return;
+  const svg=$('board');
+  let out='';
+  const outer=Array.from({length:20},(_,i)=>COORDS[i].join(',')).join(' ');
+  out+=`<polyline class="board-line" points="${outer} ${COORDS[0].join(',')}"/>`;
+  const d5=[5,20,21,24,22,23,15].map(i=>COORDS[i].join(',')).join(' ');
+  const d10=[10,25,26,24,27,28,29].map(i=>COORDS[i].join(',')).join(' ');
+  out+=`<polyline class="diag-line" points="${d5}"/><polyline class="diag-line" points="${d10}"/>`;
+  out+=`<text class="board-label" x="55" y="480" text-anchor="start">출발 / 도착</text>`;
+  // 길목과 대각선 교차점을 그립니다.
+  for(let i=0;i<29;i++){
+    const [x,y]=COORDS[i];
+    const special=[5,10,15,24].includes(i);
+    out+=`<circle class="cell ${special?'branch':''} ${i===24?'center':''}" cx="${x}" cy="${y}" r="${i===24?25:17}"/>`;
+    if(i!==24)out+=`<text class="celltext" x="${x}" y="${y+3}" text-anchor="middle">${i+1}</text>`;
+    else out+=`<text class="celltext" x="${x}" y="${y+4}" text-anchor="middle">중앙</text>`;
+  }
+  // 같은 칸에 모인 말은 한 묶음으로 그리고 숫자로 업힌 개수를 표시합니다.
+  for(let seat=0;seat<4;seat++){
+    const groups=new Map();
+    game.pieces[seat].forEach((piece,index)=>{
+      if(piece.pos<0 || piece.pos===FINISH)return;
+      if(!groups.has(piece.pos))groups.set(piece.pos,[]);
+      groups.get(piece.pos).push(index);
+    });
+    for(const [pos,ids] of groups){
+      const [x,y]=COORDS[pos];
+      const offsets=ids.length===1?[[0,0]]:[[0,0],[-8,-7],[8,-7],[0,9]];
+      ids.forEach((pieceIndex,k)=>{
+        const [dx,dy]=offsets[k]||[0,0];
+        out+=`<circle class="token" cx="${x+dx}" cy="${y+dy}" r="${ids.length>1?11:13}" fill="${PLAYER_COLORS[seat]}"/>`;
+        out+=`<text class="token-number" x="${x+dx}" y="${y+3+dy}" text-anchor="middle">${seat+1}</text>`;
+      });
+      if(ids.length>1)out+=`<text x="${x+17}" y="${y-13}" fill="#3e2414" font-size="12" font-weight="bold">×${ids.length}</text>`;
+    }
+  }
+  // 완주한 말은 판의 출발/도착 영역 옆에 플레이어별로 표시합니다.
+  for(let seat=0;seat<4;seat++){
+    const done=game.pieces[seat].filter(p=>p.pos===FINISH).length;
+    if(done){
+      const x=55+(seat%2)*32, y=418+Math.floor(seat/2)*15;
+      out+=`<circle cx="${x}" cy="${y}" r="9" fill="${PLAYER_COLORS[seat]}" stroke="white" stroke-width="2"/>`;
+      out+=`<text x="${x}" y="${y+3}" fill="white" font-size="9" text-anchor="middle">${done}</text>`;
+    }
+  }
+  svg.innerHTML=out;
+}
+
+$('connectionStatus').textContent='온라인 방을 만들거나 참가하세요.';
+</script>
+
+<script>
+/* 증강 시스템: 방장 권한으로 상태를 계산하고 네 참가자에게 동기화합니다. */
+'use strict';
+const AUGMENT_INFO = {
+  objection: {name:'이의 있음!', desc:'누구든 이번 선택에서 고르면 모두의 이번 선택을 취소하고, 이 증강을 제외한 후보로 다 같이 다시 고릅니다.'},
+  revoke: {name:'취~소', desc:'누군가 승리한 뒤 사용하면 결과를 취소하고 판을 다시 시작합니다. 보유 증강은 유지됩니다.'},
+  traps: {name:'이게 말이오? 글이오?', desc:'발동 즉시 함정 3개, 해골 1개, 선물 2개를 무작위 칸에 설치합니다. 누구든 밟으면 효과가 적용됩니다.'},
+  heaven: {name:'천마군림보', desc:'이동할 때 주사위 칸 수만큼 뒤로 걸을 수 있는 패시브 증강입니다.'},
+  strong: {name:'강유불급', desc:'윷 결과가 도·윷·모 중에서만 나옵니다. 모가 나오면 꼴찌 확정 표시가 붙습니다.'},
+  stasis: {name:'무량공처', desc:'원하는 순간 발동합니다. 자신의 차례 두 번을 움직이지 않고 넘기면, 그 자리에서 잡히지 않은 채 즉시 승리합니다.'},
+  pawn: {name:'변환: 폰', desc:'이동 경로의 상대 말을 최대 3번 뛰어넘어 추가 이동할 수 있습니다.'},
+  goblin: {name:'변환: 도깨비', desc:'원하는 자기 말을 도깨비로 바꾸고 한 번에 최대 6칸 이동합니다. 상대에게 잡히면 출발점으로 가지 않고 일반 말로 돌아옵니다.'},
+  roulette: {name:'돌려 돌려 돌림판', desc:'원하는 순간 돌림판을 돌려 무작위 참가자의 증강 하나를 무효로 만듭니다.'},
+  nullify: {name:'언제부터 (증강 이름)이/가 그거였지?', desc:'원하는 순간 상대 한 명의 활성 증강 하나를 골라 무효로 만듭니다.'},
+  song: {name:'악보가 완성되었다!', desc:'자신이 도·개·걸·윷·모·빽도를 한 번씩 모두 내면 즉시 승리합니다. 진행 상황은 이름 아래 표시됩니다.'},
+  no: {name:'안돼.', desc:'누군가 승리한 뒤 사용하면 승리를 취소하고 각자 말 하나만 사용하는 새 판을 시작합니다. 보유 증강은 유지됩니다.'}
+};
+const AUGMENT_IDS = Object.keys(AUGMENT_INFO);
+let localAugmentDraft = [];
+let localAugmentNonce = null;
+
+function ensureAugmentState(){
+  if(!game) return;
+  if(!Array.isArray(game.augments)) game.augments = [[],[],[],[]];
+  if(!Array.isArray(game.augmentUsed)) game.augmentUsed = [{},{},{},{}];
+  if(!Array.isArray(game.songProgress)) game.songProgress = [{},{},{},{}];
+  if(!Array.isArray(game.stasis)) game.stasis = [null,null,null,null];
+  if(!Array.isArray(game.lastPlace)) game.lastPlace = [false,false,false,false];
+  if(!Array.isArray(game.traps)) game.traps = [];
+  if(typeof game.midSelectionDone !== 'boolean') game.midSelectionDone = false;
+  if(typeof game.finishSelectionDone !== 'boolean') game.finishSelectionDone = false;
+  if(typeof game.onePieceMode !== 'boolean') game.onePieceMode = false;
+  if(typeof game.pendingFinishSeat !== 'number') game.pendingFinishSeat = -1;
+  if(typeof game.augmentCounter !== 'number') game.augmentCounter = 0;
+  if(typeof game.augmentMode !== 'string') game.augmentMode = 'normal';
+  if(typeof game.banner !== 'string') game.banner = '';
+  if(typeof game.winAugment !== 'string') game.winAugment = '';
+}
+function hasAugment(seat,id){
+  ensureAugmentState();
+  return !!game && (game.augments[seat]||[]).some(a=>a.id===id && !a.disabled);
+}
+function augmentUnused(seat,id){
+  ensureAugmentState();
+  return hasAugment(seat,id) && !game.augmentUsed[seat][id];
+}
+function markAugmentUsed(seat,id){
+  ensureAugmentState();
+  game.augmentUsed[seat][id] = true;
+}
+function activeSeats(){
+  return players.map((p,i)=>p?i:-1).filter(i=>i>=0);
+}
+function randomChoices(seat,blockObjection){
+  let pool = AUGMENT_IDS.filter(id=>!(blockObjection && id==='objection'));
+  const owned = (game.augments[seat]||[]).map(a=>a.id);
+  pool = pool.filter(id=>!owned.includes(id));
+  if(pool.length<3) pool = AUGMENT_IDS.filter(id=>!(blockObjection && id==='objection'));
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  return pool.slice(0,3);
+}
+function beginAugmentPhase(stage,blockObjection=false){
+  if(!host || !game) return;
+  ensureAugmentState();
+  game.augmentCounter++;
+  const choices=[[],[],[],[]], picks=[null,null,null,null];
+  activeSeats().forEach(seat=>{choices[seat]=randomChoices(seat,blockObjection);});
+  game.augmentState={
+    stage, choices, picks, blockObjection,
+    required:game.augmentMode==='chaos'?2:1,
+    nonce:game.augmentCounter
+  };
+  localAugmentDraft=[];
+  localAugmentNonce=game.augmentState.nonce;
+  if(stage==='start') game.banner='증강을 선택하세요!';
+  if(stage==='mid') game.banner='중간 증강 선택!';
+  if(stage==='finish') game.banner='완주 증강 선택!';
+  render();
+  broadcastState();
+}
+function stageLabel(stage){
+  return stage==='start'?'게임 시작 전 증강 선택':stage==='mid'?'중간 증강 선택':'말 완주 증강 선택';
+}
+function addAugmentToPlayer(seat,id,stage){
+  if(id==='objection') return;
+  if(!game.augments[seat].some(a=>a.id===id)){
+    game.augments[seat].push({id,disabled:false,stage});
+  }
+  if(id==='traps') placeAugmentTraps(seat);
+}
+function placeAugmentTraps(seat){
+  const occupied = new Set(game.traps.map(t=>t.pos));
+  const candidates = Array.from({length:28},(_,i)=>i+1).filter(pos=>!occupied.has(pos));
+  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+  const types=['trap','trap','trap','skull','gift','gift'];
+  types.forEach((type,i)=>{
+    if(candidates[i]!==undefined) game.traps.push({pos:candidates[i],type,used:false});
+  });
+  addGameLog((players[seat]?.name||'플레이어')+'의 증강으로 함정·해골·선물이 설치되었습니다!');
+}
+function submitAugmentPick(seat,ids){
+  if(!host || !game || !game.augmentState) return;
+  const state=game.augmentState;
+  if(!activeSeats().includes(seat) || state.picks[seat]) return;
+  if(!Array.isArray(ids) || ids.length!==state.required || new Set(ids).size!==ids.length) return;
+  if(ids.some(id=>!(state.choices[seat]||[]).includes(id))) return;
+  state.picks[seat]=ids.slice();
+  const done=activeSeats().every(s=>Array.isArray(state.picks[s]));
+  if(done) resolveAugmentPicks();
+  else {render();broadcastState();}
+}
+function resolveAugmentPicks(){
+  const state=game.augmentState;
+  if(!state) return;
+  const veto=activeSeats().some(s=>(state.picks[s]||[]).includes('objection'));
+  if(veto && !state.blockObjection){
+    game.banner='이의 있음!';
+    game.bannerType='red';
+    addGameLog('이의 있음! 이번 증강 선택이 취소되어 모두 다시 선택합니다.');
+    beginAugmentPhase(state.stage,true);
+    game.banner='이의 있음!';
+    game.bannerType='red';
+    render();broadcastState();
+    return;
+  }
+  const stage=state.stage;
+  activeSeats().forEach(seat=>(state.picks[seat]||[]).forEach(id=>addAugmentToPlayer(seat,id,stage)));
+  game.augmentState=null;
+  localAugmentDraft=[];
+  game.banner='';
+  game.bannerType='';
+  addGameLog(stageLabel(stage)+' 완료!');
+  if(stage==='start'){
+    game.turn=0;
+  }else if(stage==='mid'){
+    if(game.pendingFinishSeat>=0 && !game.finishSelectionDone){
+      beginAugmentPhase('finish',false);
+      return;
+    }
+  }else if(stage==='finish'){
+    game.finishSelectionDone=true;
+    const seat=game.pendingFinishSeat;
+    game.pendingFinishSeat=-1;
+    if(seat>=0) announceWinner(seat,'');
+  }
+  render();broadcastState();
+}
+function toggleAugmentChoice(id){
+  if(!game || !game.augmentState || game.augmentState.picks[mySeat]) return;
+  const state=game.augmentState;
+  if(localAugmentNonce!==state.nonce){localAugmentNonce=state.nonce;localAugmentDraft=[];}
+  const index=localAugmentDraft.indexOf(id);
+  if(index>=0) localAugmentDraft.splice(index,1);
+  else if(localAugmentDraft.length<state.required) localAugmentDraft.push(id);
+  renderAugmentUI();
+}
+function confirmAugmentChoice(){
+  if(!game || !game.augmentState || localAugmentDraft.length!==game.augmentState.required) return;
+  const ids=localAugmentDraft.slice();
+  if(host) submitAugmentPick(mySeat,ids);
+  else sendTo(connections.host,{type:'AUGMENT_PICK',ids});
+}
+function augmentCommand(action){
+  if(!game) return;
+  if(host) processAugmentAction(mySeat,action);
+  else sendTo(connections.host,{type:'AUGMENT_ACTION',action});
+}
+function processAugmentAction(seat,action){
+  if(!host || !game || !action || !players[seat]) return;
+  ensureAugmentState();
+  if(action.kind==='stasis' && augmentUnused(seat,'stasis') && game.winner<0 && !game.augmentState && game.steps===null){
+    markAugmentUsed(seat,'stasis');
+    game.stasis[seat]={turns:2};
+    addGameLog(players[seat].name+'이 무량공처를 발동했습니다. 자신의 차례 두 번을 멈춥니다.');
+    skipStasisAtTurnStart();
+  }else if(action.kind==='transform' && augmentUnused(seat,'goblin') && game.winner<0){
+    const i=Number(action.index), piece=game.pieces[seat]?.[i];
+    if(piece && piece.pos!==FINISH && piece.pos!==-2 && !piece.form){
+      piece.form='goblin';markAugmentUsed(seat,'goblin');
+      addGameLog(players[seat].name+'의 '+(i+1)+'번 말이 도깨비로 변했습니다!');
+    }
+  }else if(action.kind==='roulette' && augmentUnused(seat,'roulette') && game.winner<0){
+    const pool=[];
+    players.forEach((p,s)=>{if(!p)return;(game.augments[s]||[]).forEach((a,i)=>{if(!a.disabled && !(s===seat && a.id==='roulette'))pool.push({s,i,a});});});
+    markAugmentUsed(seat,'roulette');
+    if(pool.length){
+      const pick=pool[Math.floor(Math.random()*pool.length)];
+      pick.a.disabled=true;
+      game.banner='돌려 돌려 돌림판!';
+      addGameLog('돌림판 결과: '+players[pick.s].name+'의 '+AUGMENT_INFO[pick.a.id].name+' 무효!');
+    }else addGameLog('무효로 만들 수 있는 증강이 없습니다.');
+  }else if(action.kind==='nullify' && augmentUnused(seat,'nullify') && game.winner<0){
+    const target=Number(action.target), index=Number(action.index);
+    const aug=game.augments[target]?.[index];
+    if(target!==seat && aug && !aug.disabled){
+      aug.disabled=true;markAugmentUsed(seat,'nullify');
+      game.banner='언제부터 '+AUGMENT_INFO[aug.id].name+'이/가 그거였지?';
+      addGameLog(players[seat].name+'이 '+players[target].name+'의 '+AUGMENT_INFO[aug.id].name+'을 무효로 만들었습니다.');
+    }
+  }else if(action.kind==='revoke' && augmentUnused(seat,'revoke') && game.winner>=0){
+    markAugmentUsed(seat,'revoke');
+    restartWithAugments(false,'취~소');
+  }else if(action.kind==='no' && augmentUnused(seat,'no') && game.winner>=0){
+    markAugmentUsed(seat,'no');
+    restartWithAugments(true,'안돼.');
+  }
+  render();broadcastState();
+}
+function announceWinner(seat,augmentName){
+  if(!game) return;
+  game.winner=seat;
+  game.winAugment=augmentName||'';
+  game.banner=augmentName ? augmentName+' 발동! '+players[seat].name+' 승리!' : players[seat].name+' 승리!';
+  game.bannerType='red';
+  addGameLog(game.banner);
+  render();broadcastState();
+}
+function restartWithAugments(onePiece,message){
+  const augments=game.augments, used=game.augmentUsed, traps=game.traps, song=game.songProgress, lastPlace=game.lastPlace;
+  game.pieces=Array.from({length:4},()=>Array.from({length:4},(_,i)=>({pos:(onePiece && i>0)?-2:-1,history:[]})));
+  game.turn=0;game.steps=null;game.last='';game.sticks=[0,0,0,0];game.extra=false;game.winner=-1;
+  game.winAugment='';game.augments=augments;game.augmentUsed=used;game.traps=traps;game.songProgress=song;game.lastPlace=lastPlace;
+  game.stasis=[null,null,null,null];game.onePieceMode=!!onePiece;game.pendingFinishSeat=-1;
+  game.midSelectionDone=true;game.finishSelectionDone=true;game.augmentState=null;
+  game.banner=message;game.bannerType='red';
+  addGameLog(message+' 증강은 유지되고 새 판이 시작됩니다.');
+}
+function totalFinishedPieces(){
+  let total=0;
+  game.pieces.forEach((arr,seat)=>arr.forEach((p,i)=>{
+    if(p.pos===FINISH && !(game.onePieceMode && i>0)) total++;
+  }));
+  return total;
+}
+function allPiecesFinished(seat){
+  return game.onePieceMode ? game.pieces[seat][0].pos===FINISH : game.pieces[seat].every(p=>p.pos===FINISH);
+}
+function afterAugmentedMove(seat){
+  if(!game) return;
+  if(game.onePieceMode && game.winner<0 && allPiecesFinished(seat)){
+    announceWinner(seat,'');return;
+  }
+  if(game.winner>=0 && !game.finishSelectionDone){
+    game.pendingFinishSeat=seat;
+    game.winner=-1;
+    if(!game.midSelectionDone && totalFinishedPieces()>=8){
+      game.midSelectionDone=true;
+      beginAugmentPhase('mid',false);
+    }else{
+      game.finishSelectionDone=true;
+      beginAugmentPhase('finish',false);
+    }
+    return;
+  }
+  if(game.winner<0 && !game.midSelectionDone && totalFinishedPieces()>=8){
+    game.midSelectionDone=true;
+    beginAugmentPhase('mid',false);
+    return;
+  }
+}
+function nextBoardNode(pos,history){
+  let route=null;
+  if(CORNER_SHORTCUT[pos]) route=CORNER_SHORTCUT[pos];
+  else if([20,21,22,23].includes(pos)) route='D5';
+  else if([25,26,27,28].includes(pos)) route='D10';
+  else if(pos===24){
+    if(history.includes(20)||history.includes(21))route='D5';
+    else if(history.includes(25)||history.includes(26))route='D10';
+  }
+  if(route && DIAGONAL_NEXT[route][pos]!==undefined)return DIAGONAL_NEXT[route][pos];
+  return pos===19?FINISH:Math.min(FINISH,pos+1);
+}
+function applyTrapAtPosition(seat,pos){
+  if(pos<0 || pos>=FINISH) return false;
+  const trap=game.traps.find(t=>!t.used && t.pos===pos);
+  if(!trap) return false;
+  trap.used=true;
+  const group=game.pieces[seat].filter(p=>p.pos===pos);
+  group.forEach(piece=>{
+    if(trap.type==='trap'){
+      for(let n=0;n<2;n++) if(piece.history.length) piece.history.pop();
+      piece.pos=piece.history.length?piece.history[piece.history.length-1]:-1;
+    }else if(trap.type==='skull'){
+      piece.pos=-1;piece.history=[];piece.form='normal';
+    }else{
+      for(let n=0;n<2 && piece.pos!==FINISH;n++){
+        piece.pos=nextBoardNode(piece.pos,piece.history);
+        piece.history.push(piece.pos);
+      }
+    }
+  });
+  const label=trap.type==='trap'?'함정에 빠져 두 칸 뒤로 이동':trap.type==='skull'?'해골을 밟아 출발점으로 돌아감':'선물을 밟아 두 칸 앞으로 이동';
+  addGameLog(players[seat].name+'이 '+label+'했습니다!');
+  return true;
+}
+function pawnBonusForMove(seat,index,steps){
+  const piece=game.pieces[seat][index];
+  let pos=piece.pos, history=(piece.history||[]).slice(), bonus=0;
+  for(let n=0;n<steps && pos!==FINISH;n++){
+    pos=pos<0?0:nextBoardNode(pos,history);
+    history.push(pos);
+    if(pos!==FINISH && players.some((p,s)=>s!==seat && p && game.pieces[s].some(q=>q.pos===pos))) bonus=Math.min(3,bonus+1);
+  }
+  return bonus;
+}
+function preserveAndRestoreForms(beforeForms,seat,target){
+  beforeForms.forEach((form,i)=>{
+    const p=game.pieces[seat][i];
+    if(p && p.pos===target && form) p.form=form;
+  });
+}
+function restoreCapturedGoblins(saved){
+  saved.forEach(item=>{
+    const p=game.pieces[item.seat][item.index];
+    if(p && p.pos===-1){
+      game.pieces[item.seat][item.index]={pos:item.pos,history:item.history,form:'normal'};
+      addGameLog(players[item.seat].name+'의 도깨비 말이 잡혀 일반 말로 돌아왔습니다.');
+    }
+  });
+}
+function restoreCapturedStasis(saved){
+  saved.forEach(item=>{
+    const p=game.pieces[item.seat][item.index];
+    if(p && p.pos===-1){
+      game.pieces[item.seat][item.index]={pos:item.pos,history:item.history,form:item.form||'normal'};
+      addGameLog(players[item.seat].name+'의 무량공처 보호로 말이 잡히지 않았습니다.');
+    }
+  });
+}
+function doHeavenMove(index){
+  if(!host || !game || game.steps===null)return;
+  const seat=game.turn, chosen=game.pieces[seat][index];
+  if(!chosen || chosen.pos===FINISH || chosen.pos===-2)return;
+  const oldPos=chosen.pos;
+  const group=oldPos>=0?game.pieces[seat].map((p,i)=>p.pos===oldPos?i:-1).filter(i=>i>=0):[index];
+  const forms=group.map(i=>game.pieces[seat][i].form||'');
+  const n=Math.abs(game.steps);
+  let history=(chosen.history||[]).slice(), pos=oldPos;
+  for(let i=0;i<n;i++){if(history.length)history.pop();pos=history.length?history[history.length-1]:-1;}
+  group.forEach(i=>{game.pieces[seat][i]={pos,history:history.slice(),form:forms[group.indexOf(i)]||'normal'};});
+  let captured=false;
+  if(pos>=0 && pos<FINISH){
+    for(let other=0;other<4;other++)if(other!==seat){
+      game.pieces[other].forEach(p=>{
+        if(p.pos===pos){
+          if(game.stasis[other] && game.stasis[other].turns>0){ /* 무량공처 보호 */ }
+          else if(p.form==='goblin'){p.form='normal';}
+          else{p.pos=-1;p.history=[];captured=true;}
+        }
+      });
+    }
+  }
+  if(captured){game.extra=true;addGameLog(players[seat].name+'이 뒤로 걸으며 상대 말을 잡았습니다!');}
+  const keep=game.extra;game.extra=false;game.steps=null;
+  if(!keep)game.turn=(game.turn+1)%4;
+  else addGameLog(players[seat].name+'의 추가 차례입니다.');
+  applyTrapAtPosition(seat,pos);
+  addGameLog(players[seat].name+'이 천마군림보로 뒤로 걸었습니다.');
+  skipStasisAtTurnStart();
+  afterAugmentedMove(seat);
+  render();broadcastState();
+}
+const __baseDoMove = doMove;
+doMove = function(index,routeChoice){
+  if(!host || !game || game.steps===null){__baseDoMove(index,routeChoice);return;}
+  if(routeChoice==='heaven'){doHeavenMove(index);return;}
+  const seat=game.turn, piece=game.pieces[seat]?.[index];
+  if(!piece || piece.pos===FINISH || piece.pos===-2){return;}
+  const oldPos=piece.pos;
+  const group=oldPos>=0?game.pieces[seat].map((p,i)=>p.pos===oldPos?i:-1).filter(i=>i>=0):[index];
+  const beforeForms=group.map(i=>game.pieces[seat][i].form||'');
+  const expectedPos=(oldPos>=0?oldPos:0);
+  const savedGoblin=[];
+  for(let s=0;s<4;s++)if(s!==seat)game.pieces[s].forEach((p,i)=>{if(p.pos>=0 && p.form==='goblin')savedGoblin.push({seat:s,index:i,pos:p.pos,history:(p.history||[]).slice()});});
+  const savedStasis=[];
+  for(let s=0;s<4;s++)if(s!==seat && game.stasis[s] && game.stasis[s].turns>0)game.pieces[s].forEach((p,i)=>{if(p.pos>=0 && p.pos!==FINISH)savedStasis.push({seat:s,index:i,pos:p.pos,history:(p.history||[]).slice(),form:p.form||'normal'});});
+  let route=routeChoice||'outer';
+  if(route==='pawn'){
+    const bonus=hasAugment(seat,'pawn')?pawnBonusForMove(seat,index,Math.abs(game.steps)):0;
+    game.steps=Math.min(8,Math.max(1,game.steps)+bonus);
+    route='outer';
+  }else if(route==='goblin'){
+    if(piece.form!=='goblin')return;
+    game.steps=6;route='outer';
+  }
+  __baseDoMove(index,route);
+  const target=game.pieces[seat][index]?.pos;
+  if(target!==undefined)preserveAndRestoreForms(beforeForms,seat,target);
+  restoreCapturedGoblins(savedGoblin);
+  restoreCapturedStasis(savedStasis);
+  if(target>=0 && target<FINISH) applyTrapAtPosition(seat,target);
+  if(game.winner===seat && !allPiecesFinished(seat))game.winner=-1;
+  skipStasisAtTurnStart();
+  afterAugmentedMove(seat);
+  render();broadcastState();
+};
+const __baseDoThrow = doThrow;
+doThrow = function(){
+  if(!host || !game || game.steps!==null || game.winner!==-1)return;
+  const seat=game.turn;
+  if(hasAugment(seat,'strong')){
+    const originalRandom=Math.random;
+    const options=[[0,1,0,0],[1,1,1,1],[0,0,0,0]];
+    const selected=options[Math.floor(originalRandom()*options.length)];
+    let cursor=0;
+    Math.random=()=>selected[cursor++] ? 0.1 : 0.9;
+    try{__baseDoThrow();}finally{Math.random=originalRandom;}
+    if(game.last==='모'){
+      game.lastPlace[seat]=true;
+      addGameLog(players[seat].name+'은 강유불급으로 꼴찌 확정 상태가 되었습니다.');
+    }
+  }else __baseDoThrow();
+  if(hasAugment(seat,'song')){
+    game.songProgress[seat][game.last]=true;
+    const required=['도','개','걸','윷','모','빽도'];
+    if(required.every(name=>game.songProgress[seat][name])){
+      announceWinner(seat,'악보가 완성되었다!');
+      return;
+    }
+  }
+  render();broadcastState();
+};
+function skipStasisAtTurnStart(){
+  if(!host || !game || game.winner>=0)return;
+  let safety=0;
+  while(game.stasis[game.turn] && game.stasis[game.turn].turns>0 && safety<4){
+    const seat=game.turn;
+    game.stasis[seat].turns--;
+    if(game.stasis[seat].turns<=0){
+      announceWinner(seat,'무량공처');
+      return;
+    }
+    addGameLog(players[seat].name+'의 무량공처: 움직일 수 없는 차례 '+game.stasis[seat].turns+'회가 남았습니다.');
+    game.turn=(game.turn+1)%4;
+    safety++;
+  }
+}
+const __baseHandleGuest = handleGuest;
+handleGuest = function(data,seat){
+  if(data && data.type==='AUGMENT_PICK'){submitAugmentPick(seat,data.ids);return;}
+  if(data && data.type==='AUGMENT_ACTION'){processAugmentAction(seat,data.action);return;}
+  __baseHandleGuest(data,seat);
+};
+const __baseShowLobby = showLobby;
+showLobby = function(){
+  __baseShowLobby();
+  const mode=$('augmentMode');
+  if(mode)mode.disabled=!host;
+};
+const __baseStartGame = startGame;
+startGame = function(){
+  if(!host || !players.every(Boolean))return;
+  __baseStartGame();
+  ensureAugmentState();
+  game.augmentMode=$('augmentMode')?.value||'normal';
+  game.augments=[[],[],[],[]];
+  game.augmentUsed=[{},{},{},{}];
+  game.songProgress=[{},{},{},{}];
+  game.stasis=[null,null,null,null];
+  game.lastPlace=[false,false,false,false];
+  game.traps=[];
+  game.midSelectionDone=false;
+  game.finishSelectionDone=false;
+  game.onePieceMode=false;
+  game.pendingFinishSeat=-1;
+  beginAugmentPhase('start',false);
+  render();broadcastState();
+};
+const __baseRender = render;
+render = function(){
+  __baseRender();
+  if(game && game.onePieceMode && mySeat>=0 && $('pieceButtons')){
+    const piece=game.pieces[mySeat][0];
+    if(piece){
+      const label=piece.pos===-1?'출발 전':piece.pos===FINISH?'완주':(piece.pos+1)+'번 칸';
+      const disabled=game.turn!==mySeat || game.steps===null || game.winner!==-1 || piece.pos===FINISH;
+      $('pieceButtons').innerHTML=`<button onclick="choosePiece(0)" ${disabled?'disabled':''}>1번 말 · ${label}</button>`;
+    }
+    document.querySelectorAll('#players .player').forEach((card,seat)=>{
+      const count=game.pieces[seat][0] && game.pieces[seat][0].pos===FINISH ? 1 : 0;
+      const dc=card.querySelector('.done-count');
+      if(dc)dc.textContent='완주 '+count+'/1'+(seat===mySeat?' · 나':'');
+    });
+  }
+  if(game){ensureAugmentState();renderAugmentUI();drawAugmentMarkers();}
+};
+const __baseChoosePiece = choosePiece;
+choosePiece = function(index){
+  if(game && game.onePieceMode && index!==0)return;
+  __baseChoosePiece(index);
+};
+const __baseRenderMoveOptions = renderMoveOptions;
+renderMoveOptions = function(){
+  __baseRenderMoveOptions();
+  if(!game || selectedPiece===null || game.steps===null || game.turn!==mySeat)return;
+  const piece=game.pieces[mySeat][selectedPiece];
+  if(!piece)return;
+  let extra='';
+  if(hasAugment(mySeat,'heaven'))extra+='<button class="route" onclick="moveSelected(\'heaven\')">천마군림보 · 뒤로 걸음</button>';
+  if(hasAugment(mySeat,'pawn') && game.steps>0 && !CORNER_SHORTCUT[piece.pos])extra+='<button class="route" onclick="moveSelected(\'pawn\')">변환: 폰 · 상대 말 뛰어넘기</button>';
+  if(hasAugment(mySeat,'goblin') && piece.form==='goblin' && game.steps>0 && !CORNER_SHORTCUT[piece.pos])extra+='<button class="route" onclick="moveSelected(\'goblin\')">도깨비 · 최대 6칸 이동</button>';
+  if(extra)$('moveOptions').insertAdjacentHTML('beforeend',extra);
+};
+function drawAugmentMarkers(){
+  if(!game || !Array.isArray(game.traps))return;
+  const svg=$('board');
+  if(!svg)return;
+  let out='';
+  game.traps.filter(t=>!t.used).forEach(t=>{
+    const c=COORDS[t.pos];if(!c)return;
+    const symbol=t.type==='trap'?'⚠':t.type==='skull'?'☠':'🎁';
+    out+=`<text x="${c[0]}" y="${c[1]-20}" text-anchor="middle" class="trap-marker">${symbol}</text>`;
+  });
+  if(out)svg.insertAdjacentHTML('beforeend',out);
+}
+function renderAugmentUI(){
+  const box=$('augmentUI');
+  if(!box || !game)return;
+  const state=game.augmentState;
+  let h='<h3>✨ 증강</h3>';
+  if(game.banner){
+    h+=`<div class="augment-banner">${escapeHtml(game.banner)}</div>`;
+  }
+  h+=`<div class="augment-status">${game.augmentMode==='chaos'?'혼돈 모드 · 단계마다 2개':'일반 모드 · 단계마다 1개'} 선택</div>`;
+  if(state){
+    const choices=state.choices[mySeat]||[];
+    const already=!!state.picks[mySeat];
+    if(!already){
+      if(localAugmentNonce!==state.nonce){localAugmentNonce=state.nonce;localAugmentDraft=[];}
+      h+=`<b>${stageLabel(state.stage)}</b><p class="small">후보 3개 중 ${state.required}개를 골라 확정하세요. 이름에 마우스를 올리면 설명을 다시 볼 수 있습니다.</p>`;
+      h+='<div class="augment-grid">';
+      choices.forEach(id=>{
+        const info=AUGMENT_INFO[id],selected=localAugmentDraft.includes(id);
+        h+=`<button class="augment-choice ${selected?'selected':''}" title="${escapeHtml(info.desc)}" onclick="toggleAugmentChoice('${id}')"><b>${escapeHtml(info.name)}</b><small>${escapeHtml(info.desc)}</small></button>`;
+      });
+      h+='</div>';
+      h+=`<div class="augment-status">선택: ${localAugmentDraft.length}/${state.required}</div>`;
+      h+=`<button onclick="confirmAugmentChoice()" ${localAugmentDraft.length!==state.required?'disabled':''}>증강 선택 확정</button>`;
+    }else{
+      h+=`<div class="augment-status">선택 완료! 다른 참가자들이 고르는 중입니다. (${activeSeats().filter(s=>state.picks[s]).length}/4)</div>`;
+    }
+    h+='<div class="augment-footnote">모두가 선택을 마치면 증강이 적용됩니다. 누군가 “이의 있음!”을 고르면 이번 선택을 취소하고 모두 다시 고릅니다.</div>';
+  }else{
+    h+='<div class="augment-status">선택된 증강은 아래 참가자 이름 아래에서 확인할 수 있습니다. 증강 이름에 마우스를 올리면 간략한 설명이 표시됩니다.</div>';
+  }
+  h+='<div class="augment-players">';
+  players.forEach((p,seat)=>{
+    if(!p)return;
+    const entries=(game.augments[seat]||[]);
+    const tags=entries.length?entries.map(a=>{
+      const info=AUGMENT_INFO[a.id]||{name:a.id,desc:''};
+      return `<span class="augment-tag ${a.disabled?'disabled-augment':''}" title="${escapeHtml(info.desc)}">${escapeHtml(info.name)}${a.disabled?' · 무효':''}</span>`;
+    }).join(''):'<span class="small">아직 없음</span>';
+    const song=game.songProgress[seat]||{};
+    const songText=hasAugment(seat,'song')?`<div class="small">악보: ${['도','개','걸','윷','모','빽도'].filter(x=>song[x]).join(' · ')||'아직 없음'} (${['도','개','걸','윷','모','빽도'].filter(x=>song[x]).length}/6)</div>`:'';
+    const last=game.lastPlace[seat]?'<div class="small">강유불급 · 꼴찌 확정</div>':'';
+    const stasis=game.stasis[seat]?.turns>0?`<div class="small">무량공처 · 남은 차례 ${game.stasis[seat].turns}</div>`:'';
+    h+=`<div class="augment-player"><strong>${escapeHtml(p.name)} ${seat===mySeat?'(나)':''}</strong>${tags}${songText}${last}${stasis}</div>`;
+  });
+  h+='</div>';
+  if(!state && game.winner<0){
+    h+='<div class="augment-actions">';
+    if(augmentUnused(mySeat,'stasis'))h+='<button onclick="augmentCommand({kind:\'stasis\'})">무량공처 발동</button>';
+    if(augmentUnused(mySeat,'roulette'))h+='<button onclick="augmentCommand({kind:\'roulette\'})">돌림판 돌리기</button>';
+    h+='</div>';
+    if(augmentUnused(mySeat,'nullify')){
+      h+='<div class="small"><b>상대 증강 무효화:</b></div><div class="augment-actions">';
+      players.forEach((p,target)=>{
+        if(!p || target===mySeat)return;
+        (game.augments[target]||[]).forEach((a,index)=>{
+          if(!a.disabled)h+=`<button class="secondary" onclick="augmentCommand({kind:'nullify',target:${target},index:${index}})">${escapeHtml(p.name)} · ${escapeHtml(AUGMENT_INFO[a.id].name)} 무효</button>`;
+        });
+      });
+      h+='</div>';
+    }
+    if(augmentUnused(mySeat,'goblin')){
+      h+='<div class="small"><b>도깨비 말 선택:</b></div><div class="augment-actions">';
+      (game.pieces[mySeat]||[]).forEach((piece,index)=>{
+        if(piece.pos!==FINISH && piece.pos!==-2 && piece.form!=='goblin')
+          h+=`<button class="secondary" onclick="augmentCommand({kind:'transform',index:${index}})">${index+1}번 말을 도깨비로</button>`;
+      });
+      h+='</div>';
+    }
+  }
+  if(game.winner>=0){
+    h+='<div class="augment-actions">';
+    if(augmentUnused(mySeat,'revoke'))h+='<button onclick="augmentCommand({kind:\'revoke\'})">취~소 · 승리 취소하고 다시 시작</button>';
+    if(augmentUnused(mySeat,'no'))h+='<button onclick="augmentCommand({kind:\'no\'})">안돼. · 말 하나로 다시 시작</button>';
+    h+='</div>';
+  }
+  h+='<div class="augment-footnote">함정·해골·선물은 윷놀이판의 표식으로 표시됩니다. 무량공처는 자기 차례 두 번을 넘긴 뒤 승리하며, 활성 중에는 상대가 잡을 수 없습니다.</div>';
+  box.innerHTML=h;
+
+  // 게임 플레이어 카드에도 증강 이름을 표시하고, hover 설명을 붙입니다.
+  const cards=document.querySelectorAll('#players .player');
+  cards.forEach((card,seat)=>{
+    const entries=game.augments[seat]||[];
+    if(entries.length){
+      const line=document.createElement('div');
+      line.className='augment-tags';
+      line.innerHTML=entries.map(a=>{
+        const info=AUGMENT_INFO[a.id]||{name:a.id,desc:''};
+        return `<span class="augment-tag ${a.disabled?'disabled-augment':''}" title="${escapeHtml(info.desc)}">${escapeHtml(info.name)}</span>`;
+      }).join('');
+      card.appendChild(line);
+    }
+    if(game.lastPlace[seat]){
+      const line=document.createElement('div');line.className='small';line.textContent='꼴찌 확정';card.appendChild(line);
+    }
+    if(hasAugment(seat,'song')){
+      const song=game.songProgress[seat]||{};
+      const line=document.createElement('div');line.className='small';
+      line.textContent='악보 '+['도','개','걸','윷','모','빽도'].filter(x=>song[x]).length+'/6';
+      card.appendChild(line);
+    }
+  });
+  if(game.winner>=0 && game.winAugment){
+    $('status').textContent=game.winAugment+' 발동! '+players[game.winner].name+' 승리! 🏆';
+  }
+}
+</script>
+</body>
+</html>
